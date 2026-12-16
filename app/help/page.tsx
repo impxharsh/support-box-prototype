@@ -31,6 +31,7 @@ export default function HelpPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -139,11 +140,10 @@ export default function HelpPage() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                  selectedCategory === cat
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${selectedCategory === cat
                     ? "bg-zinc-900 text-white"
                     : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                }`}
+                  }`}
               >
                 {cat}
               </button>
@@ -199,136 +199,160 @@ export default function HelpPage() {
           </div>
         </section>
 
-        <div className="my-6 flex items-center gap-3">
-          <div className="h-px flex-1 bg-zinc-200" />
-          <span className="text-xs font-medium text-zinc-500">
-            Still need help? Submit a ticket below
-          </span>
-          <div className="h-px flex-1 bg-zinc-200" />
-        </div>
-
-        <div className="rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
-          <h2 className="text-lg font-semibold">Submit a Support Ticket</h2>
-          <p className="mt-1 text-sm text-zinc-600">
-            Describe your issue and our team will pick it up from the queue.
-          </p>
-
-          {createdId && (
-            <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-              Ticket submitted! Reference ID:{" "}
-              <span className="font-mono font-medium">{createdId}</span>
-            </div>
-          )}
-
-          {generalError && (
-            <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {generalError}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
-            <div>
-              <label
-                htmlFor="title"
-                className="block text-sm font-medium text-zinc-700"
-              >
-                Title
-              </label>
-              <input
-                id="title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Short summary of the issue"
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
-              />
-              {fieldErrors.title?.[0] && (
-                <p className="mt-1 text-xs text-red-600">
-                  {fieldErrors.title[0]}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="description"
-                className="block text-sm font-medium text-zinc-700"
-              >
-                Description
-              </label>
-              <textarea
-                id="description"
-                rows={4}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Share steps or context..."
-                className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
-              />
-              {fieldErrors.description?.[0] && (
-                <p className="mt-1 text-xs text-red-600">
-                  {fieldErrors.description[0]}
-                </p>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="category"
-                  className="block text-sm font-medium text-zinc-700"
-                >
-                  Category
-                </label>
-                <select
-                  id="category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
-                >
-                  <option value="TECH">TECH</option>
-                  <option value="OPS">OPS</option>
-                  <option value="GENERAL">GENERAL</option>
-                </select>
-                {fieldErrors.category?.[0] && (
-                  <p className="mt-1 text-xs text-red-600">
-                    {fieldErrors.category[0]}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="priority"
-                  className="block text-sm font-medium text-zinc-700"
-                >
-                  Priority
-                </label>
-                <select
-                  id="priority"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
-                >
-                  <option value="NORMAL">NORMAL</option>
-                  <option value="HIGH">HIGH</option>
-                </select>
-                {fieldErrors.priority?.[0] && (
-                  <p className="mt-1 text-xs text-red-600">
-                    {fieldErrors.priority[0]}
-                  </p>
-                )}
-              </div>
-            </div>
-
+        {!showForm ? (
+          <div className="mt-6 rounded-lg border border-zinc-200 bg-white p-6 text-center shadow-sm">
+            <p className="text-sm font-medium text-zinc-900">
+              Still have any queries?
+            </p>
+            <p className="mt-1 text-xs text-zinc-600">
+              Didn&apos;t find what you were looking for in the FAQs above?
+            </p>
             <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-md bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-50"
+              type="button"
+              onClick={() => setShowForm(true)}
+              className="mt-4 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-700"
             >
-              {submitting ? "Submitting..." : "Submit Ticket"}
+              Submit a Ticket
             </button>
-          </form>
-        </div>
+          </div>
+        ) : (
+          <div className="mt-6 rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold">
+                  Submit a Support Ticket
+                </h2>
+                <p className="mt-1 text-sm text-zinc-600">
+                  Describe your issue and our team will pick it up from the
+                  queue.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="shrink-0 text-xs font-medium text-zinc-500 transition hover:text-zinc-900"
+              >
+                Hide
+              </button>
+            </div>
+
+            {createdId && (
+              <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                Ticket submitted! Reference ID:{" "}
+                <span className="font-mono font-medium">{createdId}</span>
+              </div>
+            )}
+
+            {generalError && (
+              <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {generalError}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="title"
+                  className="block text-sm font-medium text-zinc-700"
+                >
+                  Title
+                </label>
+                <input
+                  id="title"
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Short summary of the issue"
+                  className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                />
+                {fieldErrors.title?.[0] && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {fieldErrors.title[0]}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="description"
+                  className="block text-sm font-medium text-zinc-700"
+                >
+                  Description
+                </label>
+                <textarea
+                  id="description"
+                  rows={4}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Share steps or context..."
+                  className="mt-1 w-full rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                />
+                {fieldErrors.description?.[0] && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {fieldErrors.description[0]}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="category"
+                    className="block text-sm font-medium text-zinc-700"
+                  >
+                    Category
+                  </label>
+                  <select
+                    id="category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                  >
+                    <option value="TECH">TECH</option>
+                    <option value="OPS">OPS</option>
+                    <option value="GENERAL">GENERAL</option>
+                  </select>
+                  {fieldErrors.category?.[0] && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {fieldErrors.category[0]}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="priority"
+                    className="block text-sm font-medium text-zinc-700"
+                  >
+                    Priority
+                  </label>
+                  <select
+                    id="priority"
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value)}
+                    className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                  >
+                    <option value="NORMAL">NORMAL</option>
+                    <option value="HIGH">HIGH</option>
+                  </select>
+                  {fieldErrors.priority?.[0] && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {fieldErrors.priority[0]}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full rounded-md bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-50"
+              >
+                {submitting ? "Submitting..." : "Submit Ticket"}
+              </button>
+            </form>
+          </div>
+        )}
       </div>
     </main>
   );
