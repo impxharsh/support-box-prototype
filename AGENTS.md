@@ -1,3 +1,8 @@
+# Project Rules
+- Stack: Next.js (App Router), TypeScript, Tailwind CSS, Prisma (SQLite), Zod.
+- Keep code minimal, clean, and beginner-friendly (no extra abstractions).
+- Before running terminal commands or creating files, explain what they do in 1-2 lines so I can learn as we build.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
