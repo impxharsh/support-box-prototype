@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 type FieldErrors = Record<string, string[] | undefined>;
 
@@ -10,9 +10,18 @@ type Faq = {
   question: string;
   answer: string;
   category: string;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  keywords: string[];
+  isPinned: boolean;
+  helpfulCount: number;
+  unhelpfulCount: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 const FAQ_CATEGORIES = ["ALL", "TECH", "OPS", "GENERAL"] as const;
+const DEFAULT_VISIBLE_FAQS = 6;
+const MAX_PREFILL_TITLE_LENGTH = 120;
 
 export default function HelpPage() {
   const [faqs, setFaqs] = useState<Faq[]>([]);
@@ -21,6 +30,17 @@ export default function HelpPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
+  const [showAllFaqs, setShowAllFaqs] = useState(false);
+
+  const [votedFaqs, setVotedFaqs] = useState<Record<string, "yes" | "no">>({});
+  const [pendingFeedbackId, setPendingFeedbackId] = useState<string | null>(
+    null
+  );
+  const [feedbackErrors, setFeedbackErrors] = useState<
+    Record<string, string | null>
+  >({});
+
+  const formCardRef = useRef<HTMLDivElement | null>(null);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -71,6 +91,75 @@ export default function HelpPage() {
     void fetchFaqs();
     return () => controller.abort();
   }, [selectedCategory, searchQuery]);
+
+  async function handleFeedback(faq: Faq, helpful: boolean) {
+    if (votedFaqs[faq.id] || pendingFeedbackId === faq.id) {
+      return;
+    }
+
+    setFeedbackErrors((prev) => ({ ...prev, [faq.id]: null }));
+
+    if (!helpful) {
+      setShowForm(true);
+      setCategory(faq.category);
+      if (title.trim() === "") {
+        const draftTitle =
+          searchQuery.trim() !== ""
+            ? searchQuery.trim()
+            : `Need help with: ${faq.question}`;
+        setTitle(draftTitle.slice(0, MAX_PREFILL_TITLE_LENGTH));
+      }
+      setTimeout(() => {
+        formCardRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 50);
+    }
+
+    setPendingFeedbackId(faq.id);
+    try {
+      const response = await fetch(`/api/faqs/${faq.id}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ helpful }),
+      });
+
+      if (!response.ok) {
+        let message = "Could not save feedback. Please try again.";
+        try {
+          const data = await response.json();
+          if (typeof data?.error === "string") {
+            message = data.error;
+          }
+        } catch {
+          // Keep fallback error message
+        }
+        setFeedbackErrors((prev) => ({ ...prev, [faq.id]: message }));
+        return;
+      }
+
+      setVotedFaqs((prev) => ({
+        ...prev,
+        [faq.id]: helpful ? "yes" : "no",
+      }));
+    } catch {
+      setFeedbackErrors((prev) => ({
+        ...prev,
+        [faq.id]: "Network error while saving feedback.",
+      }));
+    } finally {
+      setPendingFeedbackId(null);
+    }
+  }
+
+  const isDefaultBrowseView =
+    searchQuery.trim() === "" && selectedCategory === "ALL";
+  const hasHiddenFaqs = isDefaultBrowseView && faqs.length > DEFAULT_VISIBLE_FAQS;
+  const visibleFaqs =
+    isDefaultBrowseView && !showAllFaqs
+      ? faqs.slice(0, DEFAULT_VISIBLE_FAQS)
+      : faqs;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -162,39 +251,111 @@ export default function HelpPage() {
                 No matching FAQs found.
               </p>
             ) : (
-              faqs.map((faq) => {
-                const isOpen = openFaqId === faq.id;
-                return (
-                  <div
-                    key={faq.id}
-                    className="rounded-md border border-zinc-200"
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setOpenFaqId(isOpen ? null : faq.id)
-                      }
-                      aria-expanded={isOpen}
-                      className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm font-medium text-zinc-900 hover:bg-zinc-50"
+              <>
+                {visibleFaqs.map((faq) => {
+                  const isOpen = openFaqId === faq.id;
+                  const vote = votedFaqs[faq.id];
+                  const isPending = pendingFeedbackId === faq.id;
+                  const itemFeedbackError = feedbackErrors[faq.id];
+
+                  return (
+                    <div
+                      key={faq.id}
+                      className="rounded-md border border-zinc-200"
                     >
-                      <span>{faq.question}</span>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <span className="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
-                          {faq.category}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOpenFaqId(isOpen ? null : faq.id)
+                        }
+                        aria-expanded={isOpen}
+                        className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm font-medium text-zinc-900 hover:bg-zinc-50"
+                      >
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span>{faq.question}</span>
+                          {faq.isPinned && (
+                            <span className="rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                              Pinned
+                            </span>
+                          )}
                         </span>
-                        <span className="text-zinc-400">
-                          {isOpen ? "−" : "+"}
+                        <span className="flex shrink-0 items-center gap-2">
+                          <span className="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
+                            {faq.category}
+                          </span>
+                          <span className="text-zinc-400">
+                            {isOpen ? "−" : "+"}
+                          </span>
                         </span>
-                      </span>
-                    </button>
-                    {isOpen && (
-                      <div className="border-t border-zinc-100 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-600">
-                        {faq.answer}
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+                      </button>
+                      {isOpen && (
+                        <div className="border-t border-zinc-100 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-600">
+                          <p>{faq.answer}</p>
+
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-3 flex flex-wrap items-center gap-2 border-t border-zinc-200/80 pt-2.5 text-xs"
+                          >
+                            {vote === "yes" ? (
+                              <span className="font-medium text-zinc-700">
+                                Thanks for the feedback!
+                              </span>
+                            ) : vote === "no" ? (
+                              <span className="font-medium text-zinc-700">
+                                Sorry that didn&apos;t help — we opened the
+                                ticket form below.
+                              </span>
+                            ) : (
+                              <>
+                                <span className="text-zinc-500">
+                                  Was this helpful?
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleFeedback(faq, true);
+                                  }}
+                                  className="rounded border border-zinc-300 bg-white px-2.5 py-1 font-medium text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-50"
+                                >
+                                  Yes
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleFeedback(faq, false);
+                                  }}
+                                  className="rounded border border-zinc-300 bg-white px-2.5 py-1 font-medium text-zinc-700 transition hover:bg-zinc-100 disabled:opacity-50"
+                                >
+                                  No
+                                </button>
+                              </>
+                            )}
+                            {itemFeedbackError && (
+                              <span className="w-full text-xs text-red-600">
+                                {itemFeedbackError}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+
+                {hasHiddenFaqs && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllFaqs((prev) => !prev)}
+                    className="mt-2 w-full rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
+                  >
+                    {showAllFaqs ? "Show fewer" : `Show all ${faqs.length} FAQs`}
+                  </button>
+                )}
+              </>
             )}
           </div>
         </section>
@@ -216,7 +377,10 @@ export default function HelpPage() {
             </button>
           </div>
         ) : (
-          <div className="mt-6 rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
+          <div
+            ref={formCardRef}
+            className="mt-6 rounded-lg border border-zinc-200 bg-white p-6 shadow-sm"
+          >
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold">
