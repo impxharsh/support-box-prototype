@@ -18,10 +18,22 @@ model Ticket {
   createdAt   DateTime @default(now())
 }
 
+enum FaqStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 model Faq {
-  id        String   @id @default(uuid())
-  question  String
-  answer    String
-  category  String
-  createdAt DateTime @default(now())
+  id             String    @id @default(uuid())
+  question       String
+  answer         String
+  category       String
+  status         FaqStatus @default(PUBLISHED)
+  keywords       String[]  @default([])
+  isPinned       Boolean   @default(false)
+  helpfulCount   Int       @default(0)
+  unhelpfulCount Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
 }
