@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { AdminNav } from "@/components/AdminNav";
 
 type Ticket = {
   id: string;
@@ -105,6 +106,8 @@ export default function AdminPage() {
           </button>
         </div>
 
+        <AdminNav />
+
         {error && (
           <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
@@ -156,6 +159,15 @@ export default function AdminPage() {
                     >
                       {updatingId === ticket.id ? "Resolving..." : "Resolve"}
                     </button>
+                  )}
+
+                  {ticket.status === "RESOLVED" && (
+                    <Link
+                      href={`/admin/faqs?fromTicketId=${encodeURIComponent(ticket.id)}`}
+                      className="rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:bg-zinc-100"
+                    >
+                      Promote to FAQ
+                    </Link>
                   )}
                 </div>
 
