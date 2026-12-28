@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { ALL_CATEGORY_VALUES } from "@/lib/ticket-allotment";
 
-export const FAQ_CATEGORIES = ["TECH", "OPS", "GENERAL"] as const;
+export const FAQ_CATEGORIES = ALL_CATEGORY_VALUES;
 export const FAQ_STATUSES = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
 
 const keywordsSchema = z.array(z.string()).transform((items) => {
