@@ -8,14 +8,37 @@ datasource db {
   directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
+model SupportAgent {
+  id             String    @id @default(uuid())
+  name           String
+  email          String    @unique
+  isActive       Boolean   @default(true)
+  lastAssignedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+  tickets        Ticket[]
+}
+
 model Ticket {
-  id          String   @id @default(uuid())
-  title       String
-  description String
-  category    String
-  priority    String   @default("NORMAL")
-  status      String   @default("OPEN")
-  createdAt   DateTime @default(now())
+  id           String        @id @default(uuid())
+  title        String
+  description  String
+  category     String
+  priority     String        @default("NORMAL")
+  status       String        @default("OPEN")
+  assignedToId String?
+  assignedTo   SupportAgent? @relation(fields: [assignedToId], references: [id])
+  assignedAt   DateTime?
+  slaDueAt     DateTime?
+  escalatedAt  DateTime?
+  resolvedAt   DateTime?
+  closedAt     DateTime?
+  reopenCount  Int           @default(0)
+  createdAt    DateTime      @default(now())
+
+  @@index([status, slaDueAt])
+  @@index([status, resolvedAt])
+  @@index([assignedToId, status])
 }
 
 enum FaqStatus {
