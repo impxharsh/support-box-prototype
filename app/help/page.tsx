@@ -2,6 +2,11 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
+import {
+  PRIMARY_CATEGORIES,
+  getCategoryLabel,
+  toPrimaryCategory,
+} from "@/lib/ticket-allotment";
 
 type FieldErrors = Record<string, string[] | undefined>;
 
@@ -19,9 +24,9 @@ type Faq = {
   updatedAt: string;
 };
 
-const FAQ_CATEGORIES = ["ALL", "TECH", "OPS", "GENERAL"] as const;
 const DEFAULT_VISIBLE_FAQS = 6;
 const MAX_PREFILL_TITLE_LENGTH = 120;
+const DEFAULT_CATEGORY = PRIMARY_CATEGORIES[0].value;
 
 export default function HelpPage() {
   const [faqs, setFaqs] = useState<Faq[]>([]);
@@ -44,13 +49,13 @@ export default function HelpPage() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("TECH");
-  const [priority, setPriority] = useState("NORMAL");
+  const [category, setCategory] = useState<string>(DEFAULT_CATEGORY);
 
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  const [createdPriority, setCreatedPriority] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
@@ -101,7 +106,7 @@ export default function HelpPage() {
 
     if (!helpful) {
       setShowForm(true);
-      setCategory(faq.category);
+      setCategory(toPrimaryCategory(faq.category));
       if (title.trim() === "") {
         const draftTitle =
           searchQuery.trim() !== ""
@@ -155,7 +160,8 @@ export default function HelpPage() {
 
   const isDefaultBrowseView =
     searchQuery.trim() === "" && selectedCategory === "ALL";
-  const hasHiddenFaqs = isDefaultBrowseView && faqs.length > DEFAULT_VISIBLE_FAQS;
+  const hasHiddenFaqs =
+    isDefaultBrowseView && faqs.length > DEFAULT_VISIBLE_FAQS;
   const visibleFaqs =
     isDefaultBrowseView && !showAllFaqs
       ? faqs.slice(0, DEFAULT_VISIBLE_FAQS)
@@ -167,12 +173,13 @@ export default function HelpPage() {
     setFieldErrors({});
     setGeneralError(null);
     setCreatedId(null);
+    setCreatedPriority(null);
 
     try {
       const response = await fetch("/api/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, category, priority }),
+        body: JSON.stringify({ title, description, category }),
       });
 
       const data = await response.json();
@@ -187,10 +194,12 @@ export default function HelpPage() {
       }
 
       setCreatedId(data.id);
+      setCreatedPriority(
+        typeof data.priority === "string" ? data.priority : null
+      );
       setTitle("");
       setDescription("");
-      setCategory("TECH");
-      setPriority("NORMAL");
+      setCategory(DEFAULT_CATEGORY);
     } catch {
       setGeneralError("Network error while submitting ticket.");
     } finally {
@@ -224,25 +233,33 @@ export default function HelpPage() {
           />
 
           <div className="mt-3 flex flex-wrap gap-2">
-            {FAQ_CATEGORIES.map((cat) => (
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("ALL")}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition ${selectedCategory === "ALL"
+                  ? "bg-zinc-900 text-white"
+                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                }`}
+            >
+              All
+            </button>
+            {PRIMARY_CATEGORIES.map((cat) => (
               <button
-                key={cat}
+                key={cat.value}
                 type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${selectedCategory === cat
+                onClick={() => setSelectedCategory(cat.value)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${selectedCategory === cat.value
                     ? "bg-zinc-900 text-white"
                     : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                   }`}
               >
-                {cat}
+                {cat.label}
               </button>
             ))}
           </div>
 
           <div className="mt-4 space-y-2">
-            {faqError && (
-              <p className="text-sm text-red-600">{faqError}</p>
-            )}
+            {faqError && <p className="text-sm text-red-600">{faqError}</p>}
 
             {faqLoading ? (
               <p className="py-3 text-sm text-zinc-500">Loading FAQs...</p>
@@ -265,9 +282,7 @@ export default function HelpPage() {
                     >
                       <button
                         type="button"
-                        onClick={() =>
-                          setOpenFaqId(isOpen ? null : faq.id)
-                        }
+                        onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
                         aria-expanded={isOpen}
                         className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-sm font-medium text-zinc-900 hover:bg-zinc-50"
                       >
@@ -281,7 +296,7 @@ export default function HelpPage() {
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
                           <span className="rounded bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600">
-                            {faq.category}
+                            {getCategoryLabel(faq.category)}
                           </span>
                           <span className="text-zinc-400">
                             {isOpen ? "−" : "+"}
@@ -404,6 +419,11 @@ export default function HelpPage() {
               <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
                 Ticket submitted! Reference ID:{" "}
                 <span className="font-mono font-medium">{createdId}</span>
+                {createdPriority && (
+                  <span className="mt-1 block text-xs text-emerald-700">
+                    Assigned priority: {createdPriority}
+                  </span>
+                )}
               </div>
             )}
 
@@ -458,53 +478,33 @@ export default function HelpPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="category"
-                    className="block text-sm font-medium text-zinc-700"
-                  >
-                    Category
-                  </label>
-                  <select
-                    id="category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
-                  >
-                    <option value="TECH">TECH</option>
-                    <option value="OPS">OPS</option>
-                    <option value="GENERAL">GENERAL</option>
-                  </select>
-                  {fieldErrors.category?.[0] && (
-                    <p className="mt-1 text-xs text-red-600">
-                      {fieldErrors.category[0]}
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="priority"
-                    className="block text-sm font-medium text-zinc-700"
-                  >
-                    Priority
-                  </label>
-                  <select
-                    id="priority"
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value)}
-                    className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
-                  >
-                    <option value="NORMAL">NORMAL</option>
-                    <option value="HIGH">HIGH</option>
-                  </select>
-                  {fieldErrors.priority?.[0] && (
-                    <p className="mt-1 text-xs text-red-600">
-                      {fieldErrors.priority[0]}
-                    </p>
-                  )}
-                </div>
+              <div>
+                <label
+                  htmlFor="category"
+                  className="block text-sm font-medium text-zinc-700"
+                >
+                  Category
+                </label>
+                <select
+                  id="category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
+                >
+                  {PRIMARY_CATEGORIES.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.category?.[0] && (
+                  <p className="mt-1 text-xs text-red-600">
+                    {fieldErrors.category[0]}
+                  </p>
+                )}
+                <p className="mt-1.5 text-xs text-zinc-500">
+                  Priority and SLA are assigned automatically based on urgency.
+                </p>
               </div>
 
               <button

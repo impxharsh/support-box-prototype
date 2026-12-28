@@ -11,15 +11,21 @@ import {
   useState,
 } from "react";
 import { AdminNav } from "@/components/AdminNav";
+import {
+  ALL_CATEGORY_VALUES,
+  PRIMARY_CATEGORIES,
+  getCategoryLabel,
+  isLegacyCategory,
+  toPrimaryCategory,
+} from "@/lib/ticket-allotment";
 
 type FaqStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
-type FaqCategory = "TECH" | "OPS" | "GENERAL";
 
 type Faq = {
   id: string;
   question: string;
   answer: string;
-  category: FaqCategory;
+  category: string;
   status: FaqStatus;
   keywords: string[];
   isPinned: boolean;
@@ -39,8 +45,7 @@ type Ticket = {
 type FieldErrors = Record<string, string[] | undefined>;
 
 const STATUS_FILTERS = ["ALL", "PUBLISHED", "DRAFT", "ARCHIVED"] as const;
-const CATEGORY_FILTERS = ["ALL", "TECH", "OPS", "GENERAL"] as const;
-const FAQ_CATEGORIES: readonly FaqCategory[] = ["TECH", "OPS", "GENERAL"];
+const DEFAULT_CATEGORY = PRIMARY_CATEGORIES[0].value;
 
 const STATUS_BADGE_STYLES: Record<FaqStatus, string> = {
   PUBLISHED: "bg-emerald-100 text-emerald-800",
@@ -63,10 +68,10 @@ function parseKeywords(raw: string): string[] {
   return result;
 }
 
-function toValidCategory(value: string): FaqCategory {
-  return FAQ_CATEGORIES.includes(value as FaqCategory)
-    ? (value as FaqCategory)
-    : "GENERAL";
+function toEditableCategory(value: string): string {
+  return (ALL_CATEGORY_VALUES as readonly string[]).includes(value)
+    ? value
+    : DEFAULT_CATEGORY;
 }
 
 export function AdminFaqsClient() {
@@ -82,8 +87,7 @@ export function AdminFaqsClient() {
 
   const [statusFilter, setStatusFilter] =
     useState<(typeof STATUS_FILTERS)[number]>("ALL");
-  const [categoryFilter, setCategoryFilter] =
-    useState<(typeof CATEGORY_FILTERS)[number]>("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
 
   // Modal state
@@ -92,7 +96,7 @@ export function AdminFaqsClient() {
   const [isPromoted, setIsPromoted] = useState(false);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
-  const [category, setCategory] = useState<FaqCategory>("TECH");
+  const [category, setCategory] = useState<string>(DEFAULT_CATEGORY);
   const [status, setStatus] = useState<FaqStatus>("DRAFT");
   const [keywordsInput, setKeywordsInput] = useState("");
   const [isPinned, setIsPinned] = useState(false);
@@ -157,7 +161,7 @@ export function AdminFaqsClient() {
         setIsPromoted(true);
         setQuestion(match.title);
         setAnswer(match.description);
-        setCategory(toValidCategory(match.category));
+        setCategory(toPrimaryCategory(match.category));
         setStatus("DRAFT");
         setKeywordsInput("");
         setIsPinned(false);
@@ -199,7 +203,7 @@ export function AdminFaqsClient() {
     setIsPromoted(false);
     setQuestion("");
     setAnswer("");
-    setCategory("TECH");
+    setCategory(DEFAULT_CATEGORY);
     setStatus("DRAFT");
     setKeywordsInput("");
     setIsPinned(false);
@@ -213,7 +217,7 @@ export function AdminFaqsClient() {
     setIsPromoted(false);
     setQuestion(faq.question);
     setAnswer(faq.answer);
-    setCategory(toValidCategory(faq.category));
+    setCategory(toEditableCategory(faq.category));
     setStatus(faq.status);
     setKeywordsInput(faq.keywords.join(", "));
     setIsPinned(faq.isPinned);
@@ -284,9 +288,9 @@ export function AdminFaqsClient() {
         method,
         ...(body
           ? {
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(body),
-            }
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          }
           : {}),
       });
 
@@ -324,6 +328,19 @@ export function AdminFaqsClient() {
     }
     return counts;
   }, [faqs]);
+
+  const legacyCategoriesInUse = useMemo(() => {
+    const seen = new Set<string>();
+    for (const faq of faqs) {
+      if (isLegacyCategory(faq.category)) {
+        seen.add(faq.category);
+      }
+    }
+    if (isLegacyCategory(categoryFilter)) {
+      seen.add(categoryFilter);
+    }
+    return Array.from(seen);
+  }, [faqs, categoryFilter]);
 
   const filteredFaqs = useMemo(() => {
     const needle = searchQuery.trim().toLowerCase();
@@ -386,11 +403,10 @@ export function AdminFaqsClient() {
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-                  statusFilter === st
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${statusFilter === st
                     ? "bg-zinc-900 text-white"
                     : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                }`}
+                  }`}
               >
                 {st} ({statusCounts[st]})
               </button>
@@ -399,18 +415,40 @@ export function AdminFaqsClient() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              {CATEGORY_FILTERS.map((cat) => (
+              <button
+                type="button"
+                onClick={() => setCategoryFilter("ALL")}
+                className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${categoryFilter === "ALL"
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
+                  }`}
+              >
+                All
+              </button>
+              {PRIMARY_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.value}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.value)}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${categoryFilter === cat.value
+                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
+                    }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+              {legacyCategoriesInUse.map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${
-                    categoryFilter === cat
-                      ? "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
-                  }`}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition ${categoryFilter === cat
+                      ? "border-amber-700 bg-amber-700 text-white"
+                      : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    }`}
                 >
-                  {cat}
+                  {getCategoryLabel(cat)}
                 </button>
               ))}
             </div>
@@ -495,40 +533,40 @@ export function AdminFaqsClient() {
 
                       {(faq.status === "DRAFT" ||
                         faq.status === "ARCHIVED") && (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void runRowAction(
-                              faq.id,
-                              `/api/faqs/${faq.id}`,
-                              "PATCH",
-                              { status: "PUBLISHED" }
-                            )
-                          }
-                          className="rounded bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-zinc-700 disabled:opacity-50"
-                        >
-                          Publish
-                        </button>
-                      )}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void runRowAction(
+                                faq.id,
+                                `/api/faqs/${faq.id}`,
+                                "PATCH",
+                                { status: "PUBLISHED" }
+                              )
+                            }
+                            className="rounded bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-zinc-700 disabled:opacity-50"
+                          >
+                            Publish
+                          </button>
+                        )}
 
                       {(faq.status === "PUBLISHED" ||
                         faq.status === "DRAFT") && (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() =>
-                            void runRowAction(
-                              faq.id,
-                              `/api/faqs/${faq.id}`,
-                              "DELETE"
-                            )
-                          }
-                          className="rounded border border-zinc-300 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-200 disabled:opacity-50"
-                        >
-                          Archive
-                        </button>
-                      )}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              void runRowAction(
+                                faq.id,
+                                `/api/faqs/${faq.id}`,
+                                "DELETE"
+                              )
+                            }
+                            className="rounded border border-zinc-300 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:bg-zinc-200 disabled:opacity-50"
+                          >
+                            Archive
+                          </button>
+                        )}
 
                       {faq.status === "ARCHIVED" && (
                         <button
@@ -551,14 +589,18 @@ export function AdminFaqsClient() {
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700">
-                      {faq.category}
+                    <span
+                      className={`rounded px-2 py-0.5 font-medium ${isLegacyCategory(faq.category)
+                          ? "border border-amber-200 bg-amber-50 text-amber-800"
+                          : "bg-zinc-100 text-zinc-700"
+                        }`}
+                    >
+                      {getCategoryLabel(faq.category)}
                     </span>
 
                     <span
-                      className={`rounded px-2 py-0.5 font-medium ${
-                        STATUS_BADGE_STYLES[faq.status]
-                      }`}
+                      className={`rounded px-2 py-0.5 font-medium ${STATUS_BADGE_STYLES[faq.status]
+                        }`}
                     >
                       {faq.status}
                     </span>
@@ -675,13 +717,20 @@ export function AdminFaqsClient() {
                     id="faq-category"
                     value={category}
                     onChange={(e) =>
-                      setCategory(toValidCategory(e.target.value))
+                      setCategory(toEditableCategory(e.target.value))
                     }
                     className="mt-1 w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm focus:border-zinc-900 focus:outline-none"
                   >
-                    <option value="TECH">TECH</option>
-                    <option value="OPS">OPS</option>
-                    <option value="GENERAL">GENERAL</option>
+                    {PRIMARY_CATEGORIES.map((cat) => (
+                      <option key={cat.value} value={cat.value}>
+                        {cat.label}
+                      </option>
+                    ))}
+                    {isLegacyCategory(category) && (
+                      <option value={category}>
+                        {getCategoryLabel(category)}
+                      </option>
+                    )}
                   </select>
                   {fieldErrors.category?.[0] && (
                     <p className="mt-1 text-xs text-red-600">
